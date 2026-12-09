@@ -1237,7 +1237,7 @@
                         </div>
                 </div>
                 
-                <p class="text-center text-sm text-slate-500 mt-8">v3.1.17 | 04/12/2026, 08:29</p> <!-- (G) -->
+                <p class="text-center text-sm text-slate-500 mt-8">v3.1.18 | 08/12/2026, 08:29</p> <!-- (G) -->
             </main>
         </div>
 
@@ -6884,30 +6884,17 @@ window.addEventListener('popstate', (event) => {
             }
 
             // Separa as viagens filtradas em futuras e passadas
-            const hoje = new Date();
-            hoje.setHours(0, 0, 0, 0);
+            const agora = new Date();
+            const hojeStr = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, '0')}-${String(agora.getDate()).padStart(2, '0')}`;
 
             const upcomingTrips = [];
             const pastTrips = [];
 
             tripsToDisplay.forEach(trip => {
-                // Trata a data corretamente dependendo se for número (timestamp) ou string
-                let dataFinalViagem;
-                if (typeof trip.endDate === 'number') {
-                    dataFinalViagem = new Date(trip.endDate);
-                } else {
-                    dataFinalViagem = new Date(trip.endDate + 'T00:00:00');
-                }
-                
-                // Zera as horas da data final
-                dataFinalViagem.setHours(0, 0, 0, 0);
+                const dataFinalStr = timestampToISODate(trip.endDate);
 
-                // Cria a data de expiração adicionando 1 dia
-                const dataExpiracao = new Date(dataFinalViagem);
-                dataExpiracao.setDate(dataExpiracao.getDate() + 1);
-
-                // Compara corretamente os dias
-                if (hoje >= dataExpiracao) {
+                // Só vai para "Viagens Já Realizadas" quando a data final for menor que hoje (ou seja, só amanhã)
+                if (dataFinalStr && dataFinalStr < hojeStr) {
                     pastTrips.push(trip);
                 } else {
                     upcomingTrips.push(trip);
@@ -8042,7 +8029,7 @@ window.addEventListener('popstate', (event) => {
                     <div class="flex justify-between items-center mb-2">
                         <div class="flex items-center gap-3 cursor-pointer group select-none" onclick="toggleDay('${dayKey}')" title="Clique para expandir/recolher">
                             <svg class="drag-handle" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" onclick="event.stopPropagation()"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></svg>
-                            <h3 class="font-bold text-lg text-slate-800 group-hover:text-blue-600 transition-colors">📅 ${newDateDisplay} (${dayCounter}/${totalTripDays})</h3>
+                            <h3 class="font-bold text-lg text-slate-800 group-hover:text-blue-600 transition-colors">📆🗓️ ${newDateDisplay} (${dayCounter}/${totalTripDays})</h3>
                             <svg id="chevron-${dayKey}" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-slate-400 transition-transform duration-300 ${chevronRotation}"><path d="m6 9 6 6 6-6"/></svg>
                         </div>
                         ${isReadOnly ? '' : `
