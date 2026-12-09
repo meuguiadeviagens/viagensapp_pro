@@ -1,6 +1,6 @@
-// Define um nome e versão para o seu cache     
-// IMPORTANTE: Mude este nome (ex: v3.1.17) toda vez que atualizar seus arquivos
-const CACHE_NAME = 'meu-guia-de-viagens-v3.1.23';   
+// Define um nome e versão para o seu cache
+// IMPORTANTE: Mude este nome toda vez que atualizar arquivos locais
+const CACHE_NAME = 'meu-guia-de-viagens-v3.1.23';
 
 // 1. Arquivos LOCAIS essenciais (obrigatórios para o modo offline)
 const LOCAL_APP_SHELL_URLS = [
@@ -23,13 +23,20 @@ const EXTERNAL_URLS = [
 
 // --- 1. Evento de Instalação ---
 self.addEventListener('install', (event) => {
-  console.log('[SW] Instalando nova versão...');
+  console.log('[SW] Instalando nova versão:', CACHE_NAME);
   event.waitUntil(
     caches.open(CACHE_NAME).then(async (cache) => {
-      console.log('[SW] Cacheando arquivos locais essenciais...');
-      await cache.addAll(LOCAL_APP_SHELL_URLS);
+      // Busca os arquivos locais direto do servidor (ignora cache HTTP antigo)
+      await Promise.all(
+        LOCAL_APP_SHELL_URLS.map(async (url) => {
+          const response = await fetch(new Request(url, { cache: 'reload' }));
+          if (response && response.status === 200) {
+            await cache.put(url, response);
+          }
+        })
+      );
 
-      console.log('[SW] Cacheando recursos externos...');
+      // Cacheia recursos externos sem quebrar se algum falhar
       await Promise.allSettled(
         EXTERNAL_URLS.map((url) =>
           cache.add(url).catch((err) => {
@@ -38,7 +45,8 @@ self.addEventListener('install', (event) => {
         )
       );
 
-      console.log('[SW] App Shell cacheado com sucesso.');
+      // Assume imediatamente sem risco de ficar travado em "waiting"
+      return self.skipWaiting();
     }).catch((error) => {
       console.error('[SW] Falha ao cachear o App Shell local:', error);
     })
@@ -47,27 +55,24 @@ self.addEventListener('install', (event) => {
 
 // --- 2. Evento de Ativação ---
 self.addEventListener('activate', (event) => {
-  console.log('[SW] Ativando e assumindo o controle...');
+  console.log('[SW] Ativando e limpando caches antigos...');
   event.waitUntil(
     caches.keys().then((cacheNames) => {
       return Promise.all(
         cacheNames.map((cacheName) => {
           if (cacheName !== CACHE_NAME) {
-            console.log(`[SW] Limpando cache antigo: ${cacheName}`);
+            console.log(`[SW] Removendo cache antigo: ${cacheName}`);
             return caches.delete(cacheName);
           }
         })
       );
-    }).then(() => {
-      return self.clients.claim();
-    })
+    }).then(() => self.clients.claim())
   );
 });
 
-// --- 3. Evento de Mensagem ---
+// --- 3. Evento de Mensagem (mantido por compatibilidade com app.html) ---
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
-    console.log('[SW] Mensagem SKIP_WAITING recebida. Ativando nova versão...');
     self.skipWaiting();
   }
 });
@@ -75,6 +80,10 @@ self.addEventListener('message', (event) => {
 // --- 4. Evento de Fetch ---
 self.addEventListener('fetch', (event) => {
   const { request } = event;
+
+  // Ignora requisições que não sejam GET
+  if (request.method !== 'GET') return;
+
   const url = new URL(request.url);
 
   // --- Estratégia 1: Ignorar Firebase (Sempre ir para a rede) ---
@@ -82,12 +91,34 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // --- Estratégia 2: Stale-While-Revalidate (Para CDNs e Fontes) ---
+  // --- Estratégia 2: Network-First para páginas HTML (app.html / raiz) ---
+  // Online: pega sempre a versão mais nova do servidor e atualiza o cache.
+  // Offline: entrega imediatamente a última versão salva no cache.
+  if (request.mode === 'navigate' || url.pathname.endsWith('.html')) {
+    event.respondWith(
+      fetch(new Request(request.url, { cache: 'no-cache' }))
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const responseClone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(request, responseClone);
+            });
+          }
+          return networkResponse;
+        })
+        .catch(async () => {
+          const cachedResponse = await caches.match(request, { ignoreSearch: true });
+          return cachedResponse || caches.match('./app.html');
+        })
+    );
+    return;
+  }
+
+  // --- Estratégia 3: Stale-While-Revalidate (Para CDNs e Fontes) ---
   if (url.origin.includes('cdn.jsdelivr.net') ||
       url.origin.includes('fonts.googleapis.com') ||
       url.origin.includes('fonts.gstatic.com') ||
       url.origin.includes('gstatic.com')) {
-    
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) => {
         return cache.match(request).then((cachedResponse) => {
@@ -98,7 +129,7 @@ self.addEventListener('fetch', (event) => {
               }
               return networkResponse;
             })
-            .catch(() => cachedResponse); // Evita erro no console quando estiver offline
+            .catch(() => cachedResponse);
 
           return cachedResponse || fetchPromise;
         });
@@ -107,19 +138,17 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // --- Estratégia 3: Cache-First (Para nosso App Shell local e imagens) ---
+  // --- Estratégia 4: Cache-First (Para tailwind.js, logo, ícones e imagens) ---
   event.respondWith(
     caches.match(request)
       .then((response) => {
-        if (response) {
-          return response;
-        }
-        
+        if (response) return response;
+
         return fetch(request).then((networkResponse) => {
           if (networkResponse && networkResponse.status === 200) {
-            return caches.open(CACHE_NAME).then((cache) => {
-              cache.put(request, networkResponse.clone());
-              return networkResponse;
+            const responseClone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(request, responseClone);
             });
           }
           return networkResponse;
