@@ -1,6 +1,6 @@
 // Define um nome e versão para o seu cache     
 // IMPORTANTE: Mude este nome (ex: v3.1.17) toda vez que atualizar seus arquivos
-const CACHE_NAME = 'meu-guia-de-viagens-v3.1.21';   
+const CACHE_NAME = 'meu-guia-de-viagens-v3.1.22';   
 
 // 1. Arquivos LOCAIS essenciais (obrigatórios para o modo offline)
 const LOCAL_APP_SHELL_URLS = [
