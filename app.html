@@ -798,6 +798,20 @@
             transform: scale(1.1);
         }
 
+        /* Banner de foto das atividades do tipo Cidade */
+        .city-banner-wrapper {
+            position: relative;
+            width: 100%;
+            height: 90px; /* Altura no celular */
+            overflow: hidden;
+            background-color: #f3f4f6;
+        }
+        @media (min-width: 640px) {
+            .city-banner-wrapper {
+                height: 120px; /* Altura no PC / tablet */
+            }
+        }
+
     </style>
 </head>
 <body class="bg-slate-100 text-slate-800">
@@ -1240,7 +1254,7 @@
                         </div>
                 </div>
                 
-                <p class="text-center text-sm text-slate-500 mt-8">v3.1.24 | 08/12/2026, 08:29</p> <!-- (G) -->
+                <p class="text-center text-sm text-slate-500 mt-8">v3.1.25 | 08/12/2026, 08:29</p> <!-- (G) -->
             </main>
         </div>
 
@@ -7929,9 +7943,9 @@ window.addEventListener('popstate', (event) => {
                     if (event.data.type === 'Cidade' && imageUrl && imageUrl.trim() !== '') {
                         const textColorStyle = isDark ? '#ffffff' : '#000000';
                         eventsHtml += `
-                        <div id="activity-node-${eventData.id}" class="activity-item relative group cursor-pointer transition-all active:bg-gray-100 rounded-xl shadow-sm mb-6" style="margin-top: 8px;" onclick="if(typeof isBatchDeleteMode !== 'undefined' && isBatchDeleteMode) { toggleBatchSelection('${eventData.id}'); } else { openViewActivityModal(this); }" data-iseditable="${isEditable}" data-activity-id="${eventData.id || ''}" data-imageurl="${imageUrl || ''}" ${datasetAttributes} ${closedDaysAttr}>
-                            class="w-full h-[72px] sm:h-[104px] overflow-hidden rounded-t-xl bg-gray-100 relative">
-                                <img src="${imageUrl}" class="absolute inset-0 w-full h-full object-cover">
+                        <div id="activity-node-${eventData.id}" class="activity-item relative group cursor-pointer transition-all active:bg-gray-100 rounded-xl shadow-sm mb-6 overflow-hidden" style="margin-top: 8px;" onclick="if(typeof isBatchDeleteMode !== 'undefined' && isBatchDeleteMode) { toggleBatchSelection('${eventData.id}'); } else { openViewActivityModal(this); }" data-iseditable="${isEditable}" data-activity-id="${eventData.id || ''}" data-imageurl="${imageUrl || ''}" ${datasetAttributes} ${closedDaysAttr}>
+                            <div class="city-banner-wrapper">
+                                <img src="${imageUrl}" class="block w-full h-full object-cover" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;">
                                 ${(isEditable && !isReadOnly && !window.isViewingPublicTrip) ? `
                                 <div class="absolute top-2 right-2 flex z-10 print:hidden">
                                     <button onclick="openActivityOptionsMenu(event, '${eventData.id}')" oncontextmenu="event.preventDefault(); event.stopPropagation(); startBatchDeleteMode('${eventData.id}');" class="bg-white/90 text-slate-600 p-1.5 rounded-full shadow-sm hover:text-blue-700 hover:bg-white transition-all" title="Opções da Cidade">
@@ -7939,7 +7953,7 @@ window.addEventListener('popstate', (event) => {
                                     </button>
                                 </div>` : ''}
                             </div>
-                            <div class="p-3 rounded-b-xl flex items-center gap-3 border-x border-b border-gray-100/50" style="${bgColorStyle}">
+                            <div class="p-3 flex items-center gap-3 border-x border-b border-gray-100/50" style="${bgColorStyle}">
                                 <div class="p-1.5 bg-white/40 backdrop-blur-sm rounded-full flex-shrink-0" style="color: ${textColorStyle} !important;">${event.icon || ''}</div>
                                 <div class="min-w-0 flex-1">
                                     <h3 class="font-bold text-base ${nameMobileClasses} ${isNowClosed ? 'text-red-600' : ''}" style="${isNowClosed ? '' : `color: ${textColorStyle} !important;`}">
