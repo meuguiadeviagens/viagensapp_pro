@@ -20,7 +20,7 @@
     <link rel="manifest" href="manifest.json">
     <script 
         src="./tailwind.js" 
-        onerror="this.onerror=null; var s=document.createElement('script'); s.src='https://cdn.tailwindcss.com'; document.head.appendChild(s);">
+        onerror="this.onerror=null; var s=document.createElement('script'); s.src='https://unpkg.com/@tailwindcss/browser@4'; document.head.appendChild(s);">
     </script>
     <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com/">
@@ -1240,7 +1240,7 @@
                         </div>
                 </div>
                 
-                <p class="text-center text-sm text-slate-500 mt-8">v3.1.23 | 08/12/2026, 08:29</p> <!-- (G) -->
+                <p class="text-center text-sm text-slate-500 mt-8">v3.1.24 | 08/12/2026, 08:29</p> <!-- (G) -->
             </main>
         </div>
 
@@ -7930,7 +7930,7 @@ window.addEventListener('popstate', (event) => {
                         const textColorStyle = isDark ? '#ffffff' : '#000000';
                         eventsHtml += `
                         <div id="activity-node-${eventData.id}" class="activity-item relative group cursor-pointer transition-all active:bg-gray-100 rounded-xl shadow-sm mb-6" style="margin-top: 8px;" onclick="if(typeof isBatchDeleteMode !== 'undefined' && isBatchDeleteMode) { toggleBatchSelection('${eventData.id}'); } else { openViewActivityModal(this); }" data-iseditable="${isEditable}" data-activity-id="${eventData.id || ''}" data-imageurl="${imageUrl || ''}" ${datasetAttributes} ${closedDaysAttr}>
-                            <div class="w-full h-18 sm:h-26 overflow-hidden rounded-t-xl bg-gray-100 relative">
+                            class="w-full h-[72px] sm:h-[104px] overflow-hidden rounded-t-xl bg-gray-100 relative">
                                 <img src="${imageUrl}" class="absolute inset-0 w-full h-full object-cover">
                                 ${(isEditable && !isReadOnly && !window.isViewingPublicTrip) ? `
                                 <div class="absolute top-2 right-2 flex z-10 print:hidden">
