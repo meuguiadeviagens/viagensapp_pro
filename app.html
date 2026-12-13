@@ -1254,7 +1254,7 @@
                         </div>
                 </div>
                 
-                <p class="text-center text-sm text-slate-500 mt-8">v3.1.27 | 13/12/2026, 08:29</p> <!-- (G) -->
+                <p class="text-center text-sm text-slate-500 mt-8">v3.1.28 | 13/12/2026, 08:29</p> <!-- (G) -->
             </main>
         </div>
 
@@ -7968,6 +7968,11 @@ window.addEventListener('popstate', (event) => {
                         </div>`;
                     } else {
                         // 2. Caso: Atividade Comum
+                        const hasActivityImage = imageUrl && imageUrl.trim() !== '';
+                        const iconOrThumbHtml = hasActivityImage
+                            ? `<img src="${imageUrl.replace(/"/g, '&quot;')}" alt="" loading="lazy" class="w-7 h-7 rounded-md object-cover shadow-sm border border-black/10 bg-white" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';"><span style="display:none;">${event.icon || ''}</span>`
+                            : `${event.icon || ''}`;
+
                         eventsHtml += `
                         <div id="activity-node-${eventData.id}" class="activity-item group flex items-start justify-between gap-4 p-2 rounded-md cursor-pointer transition-all active:bg-gray-100 ${hoverClass}" style="${bgColorStyle} ${borderStyle}" onclick="if(typeof isBatchDeleteMode !== 'undefined' && isBatchDeleteMode) { toggleBatchSelection('${eventData.id}'); } else { openViewActivityModal(this); }"
                             data-iseditable="${isEditable}"
@@ -7977,7 +7982,7 @@ window.addEventListener('popstate', (event) => {
                                 <svg class="activity-drag-handle ${iconColorClass}" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></svg>
                                 <span class="font-bold text-sm w-12 text-right flex-shrink-0 ${timeColorClass}">${time}</span>
                                 <div class="flex items-center gap-2 ${iconColorClass} flex-shrink-0 cursor-pointer hover:scale-125 transition-transform" onclick="handleActivityIconClick(event, '${(event.data.link || '').replace(/'/g, "\\'")}')">
-                                    ${event.icon || ''}
+                                    ${iconOrThumbHtml}
                                 </div>
                                 <div class="min-w-0 flex-1">
                                     <p class="text-sm ${descColorClass} ${nameMobileClasses}">
