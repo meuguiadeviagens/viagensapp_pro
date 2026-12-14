@@ -1254,7 +1254,7 @@
                         </div>
                 </div>
                 
-                <p class="text-center text-sm text-slate-500 mt-8">v3.1.28 | 13/12/2026, 08:29</p> <!-- (G) -->
+                <p class="text-center text-sm text-slate-500 mt-8">v3.1.29 | 14/12/2026, 08:29</p> <!-- (G) -->
             </main>
         </div>
 
@@ -3881,7 +3881,10 @@
                         
                         <div class="flex flex-col gap-2 mt-2">
                             <div class="flex gap-2">
-                                <button id="btn-save-public-link" onclick="savePublicLinkConfig()" class="flex-1 bg-green-600 text-white font-bold py-2 rounded-lg hover:bg-green-700 transition-colors text-sm">Gerar Link Público</button>
+                                <button id="btn-regenerate-public-link" onclick="regeneratePublicLink()" class="flex-1 bg-amber-100 text-amber-800 font-bold py-2 rounded-lg hover:bg-amber-200 transition-colors text-sm flex items-center justify-center gap-1.5" title="Invalida o link atual e cria um novo">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+                                    Nova URL
+                                </button>
                                 
                                 <button onclick="copyPublicLink()" class="flex-1 bg-slate-200 text-slate-700 font-bold py-2 rounded-lg hover:bg-slate-300 transition-colors text-sm flex items-center justify-center gap-2">
                                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
@@ -4132,11 +4135,17 @@
 
         // --- INÍCIO: Interceptador de Link Público ---
         const publicTripId = urlParams.get('public');
+        const publicTripToken = urlParams.get('k');
         let isViewingPublicTrip = false;
         let publicTripDataBackup = null; // Guardará o roteiro publico se deslogado
 
         if (publicTripId) {
             sessionStorage.setItem('viewingPublicTrip', publicTripId);
+            if (publicTripToken) {
+                sessionStorage.setItem('viewingPublicToken', publicTripToken);
+            } else {
+                sessionStorage.removeItem('viewingPublicToken');
+            }
             window.history.replaceState({}, document.title, window.location.pathname);
         }
         // --- FIM: Interceptador de Link Público ---
@@ -18447,32 +18456,67 @@ window.saveDivider = async function(tripId, categoryKey, value) {
         // INÍCIO: LÓGICA DE COMPARTILHAMENTO E CLONE
         // ==========================================
 
+        function generatePublicToken(length = 8) {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+            if (window.crypto && window.crypto.getRandomValues) {
+                const array = new Uint32Array(length);
+                window.crypto.getRandomValues(array);
+                return Array.from(array, num => chars[num % chars.length]).join('');
+            }
+            let result = '';
+            for (let i = 0; i < length; i++) {
+                result += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return result;
+        }
+
+        function buildPublicTripUrl(tripId, shareToken) {
+            const baseUrl = `${window.location.origin}${window.location.pathname}?public=${tripId}`;
+            return shareToken ? `${baseUrl}&k=${shareToken}` : baseUrl;
+        }
+
         window.openShareTripModal = () => {
             const trip = tripsData.find(t => t.id === currentTripId) || publicTripDataBackup;
-            if(!trip) return;
+            if (!trip) return;
 
             const toggle = document.getElementById('public-link-toggle');
             const settings = document.getElementById('public-link-settings');
             const urlInput = document.getElementById('public-link-url');
-            const btnSave = document.getElementById('btn-save-public-link');
             const btnUpdate = document.getElementById('btn-update-public-snapshot');
 
-            urlInput.value = `${window.location.origin}${window.location.pathname}?public=${currentTripId}`;
-            
+            const currentToken = trip.publicConfig?.shareToken || null;
+            urlInput.value = buildPublicTripUrl(currentTripId, currentToken);
+
             // Preenche o status atual e controla os botões
-            if(trip.publicConfig && trip.publicConfig.isPublic) {
+            if (trip.publicConfig && trip.publicConfig.isPublic) {
                 toggle.checked = true;
                 settings.classList.remove('hidden');
-                btnSave.textContent = "Atualizar Status"; // Como não tem mais input de senha aqui, mudamos o texto
-                btnUpdate.classList.remove('hidden');
+                if (btnUpdate) btnUpdate.classList.remove('hidden');
             } else {
                 toggle.checked = false;
                 settings.classList.add('hidden');
-                btnSave.textContent = "Gerar Link Público";
-                btnUpdate.classList.add('hidden');
+                if (btnUpdate) btnUpdate.classList.add('hidden');
             }
 
             openModal('share-trip-modal');
+        };
+
+        window.regeneratePublicLink = async () => {
+            if (!currentTripId) return;
+
+            const confirmed = confirm(
+                "Deseja gerar uma nova URL para este roteiro?\n\nO link anterior deixará de funcionar imediatamente para quem já o recebeu."
+            );
+            if (!confirmed) return;
+
+            const newToken = generatePublicToken();
+            const success = await window.updatePublicSnapshot(true, newToken);
+
+            if (success) {
+                alert("Nova URL gerada com sucesso! O link anterior foi invalidado.");
+            } else {
+                alert("Não foi possível gerar a nova URL. Tente novamente.");
+            }
         };
 
         window.togglePublicLinkSettings = async () => {
@@ -18509,28 +18553,38 @@ window.saveDivider = async function(tripId, categoryKey, value) {
             await window.updatePublicSnapshot(false);
         };
 
-        // A Magia do Snapshot: Limpo do "passInput" e preservando o objeto "passwords"
-        window.updatePublicSnapshot = async (isSilent = false) => {
+        // A Magia do Snapshot: Limpo do "passInput" e preservando o objeto "passwords" e o "shareToken"
+        window.updatePublicSnapshot = async (isSilent = false, customToken = null) => {
             const isChecked = document.getElementById('public-link-toggle').checked;
             const trip = tripsData.find(t => t.id === currentTripId);
 
-            if (!trip) return;
+            if (!trip) return false;
 
-            // Preserva o array de senhas que já existe no banco
+            // Preserva o objeto de senhas que já existe no banco
             const currentPasswords = trip.publicConfig?.passwords || {};
+
+            // Mantém o token existente; cria um novo ao clicar em "Nova URL" ou ao ativar um link pela primeira vez;
+            // se o link já estava ativo sem token (antigo), mantém null até o usuário pedir uma Nova URL
+            let shareToken = customToken || trip.publicConfig?.shareToken || null;
+            if (isChecked && !shareToken && !trip.publicConfig?.isPublic) {
+                shareToken = generatePublicToken();
+            }
 
             const newConfig = {
                 isPublic: isChecked,
-                passwords: currentPasswords // <- Mantemos as senhas salvas
+                passwords: currentPasswords,
+                shareToken: shareToken
             };
 
             try {
                 await update(ref(db, `trips/${currentTripId}/publicConfig`), newConfig);
+                trip.publicConfig = { ...(trip.publicConfig || {}), ...newConfig };
+
                 const publicTripRef = ref(db, `publicTrips/${currentTripId}`);
-                
+
                 if (isChecked) {
                     const publicTripData = JSON.parse(JSON.stringify(trip));
-                    
+
                     // ========================================================
                     // 🛡️ SANITIZAÇÃO DE DADOS (IMPEDE VAZAMENTO NO LINK PÚBLICO)
                     // Remove do JSON todos os dados sensíveis antes de enviar ao DB
@@ -18540,29 +18594,39 @@ window.saveDivider = async function(tripId, categoryKey, value) {
                     delete publicTripData.members;
                     delete publicTripData.emergencyData;
                     delete publicTripData.lastCurrency;
-                    
+
                     // -- Adicionados para maior segurança --
-                    delete publicTripData.documents; // Apaga os links/arquivos de documentos
-                    delete publicTripData.pendencias; // Apaga as tarefas pendentes
-                    delete publicTripData.notes; // Apaga o painel de anotações inteiro
+                    delete publicTripData.documents;
+                    delete publicTripData.pendencias;
+                    delete publicTripData.notes;
                     // ========================================================
 
                     publicTripData.publicConfig = newConfig;
-                    
+
                     await set(publicTripRef, publicTripData);
+
+                    // Atualiza o campo de URL do modal automaticamente (Copiar e Compartilhar já pegam o link novo)
+                    const urlInput = document.getElementById('public-link-url');
+                    if (urlInput) {
+                        urlInput.value = buildPublicTripUrl(currentTripId, shareToken);
+                    }
                 } else {
                     await remove(publicTripRef);
                 }
 
-                document.getElementById('btn-save-public-link').textContent = "Atualizar Status";
-                document.getElementById('btn-update-public-snapshot').classList.remove('hidden');
+                const btnUpdate = document.getElementById('btn-update-public-snapshot');
+                if (btnUpdate) {
+                    btnUpdate.classList.toggle('hidden', !isChecked);
+                }
 
                 if (!isSilent) {
                     alert("Snapshot de atividades e configurações atualizados com sucesso!");
                 }
+                return true;
             } catch (error) {
                 console.error("Erro ao gerar snapshot:", error);
-                if(!isSilent) alert("Ocorreu um erro ao salvar o roteiro público.");
+                if (!isSilent) alert("Ocorreu um erro ao salvar o roteiro público.");
+                return false;
             }
         };
 
@@ -18653,27 +18717,41 @@ window.saveDivider = async function(tripId, categoryKey, value) {
         window.initPublicTripView = async (tripId) => {
             try {
                 const tripSnap = await get(ref(db, `publicTrips/${tripId}`));
-                
+
                 if (!tripSnap.exists()) {
                     alert("Roteiro não encontrado ou o link de compartilhamento foi desativado.");
                     sessionStorage.removeItem('viewingPublicTrip');
-                    window.location.href = 'index.html'; // Redireciona para o index
+                    sessionStorage.removeItem('viewingPublicToken');
+                    window.location.href = 'index.html';
                     return;
                 }
 
                 const trip = tripSnap.val();
                 trip.id = tripId;
 
+                // 🔐 VALIDAÇÃO DO TOKEN DA URL (invalida links antigos após clique em "Nova URL")
+                const expectedToken = trip.publicConfig?.shareToken;
+                if (expectedToken) {
+                    const providedToken = sessionStorage.getItem('viewingPublicToken');
+                    if (providedToken !== expectedToken) {
+                        alert("Este link de visualização expirou ou foi substituído por uma nova URL. Peça o link atualizado ao organizador da viagem.");
+                        sessionStorage.removeItem('viewingPublicTrip');
+                        sessionStorage.removeItem('viewingPublicToken');
+                        window.location.href = 'index.html';
+                        return;
+                    }
+                }
+
                 // 🛡️ PROTEÇÃO CONTRA CRASH: Arrays vazios caso o Firebase tenha limpado as propriedades sem itens
                 trip.travelers = trip.travelers || [];
                 trip.members = trip.members || {};
-                trip.flights = trip.flights || [];      
-                trip.transports = trip.transports || []; 
-                trip.lodgings = trip.lodgings || [];     
-                trip.documents = trip.documents || [];   
+                trip.flights = trip.flights || [];
+                trip.transports = trip.transports || [];
+                trip.lodgings = trip.lodgings || [];
+                trip.documents = trip.documents || [];
                 trip.sharedExpenses = trip.sharedExpenses || [];
-                trip.notes = trip.notes || [];           
-                trip.pendencias = trip.pendencias || []; // Proteção nova para pendências
+                trip.notes = trip.notes || [];
+                trip.pendencias = trip.pendencias || [];
                 trip.variations = trip.variations || {};
                 trip.activities = trip.activities || {};
 
@@ -18682,7 +18760,8 @@ window.saveDivider = async function(tripId, categoryKey, value) {
                     if (pwd !== trip.publicConfig.password) {
                         alert("Senha incorreta.");
                         sessionStorage.removeItem('viewingPublicTrip');
-                        window.location.href = 'index.html'; // Redireciona para o index
+                        sessionStorage.removeItem('viewingPublicToken');
+                        window.location.href = 'index.html';
                         return;
                     }
                 }
@@ -18691,7 +18770,7 @@ window.saveDivider = async function(tripId, categoryKey, value) {
                 window.isViewingPublicTrip = true;
                 currentTripId = tripId;
                 window.publicTripDataBackup = trip;
-                
+
                 // Empurra a viagem temporária para o array local
                 const existingIndex = tripsData.findIndex(t => t.id === tripId);
                 if (existingIndex > -1) {
@@ -18703,7 +18782,7 @@ window.saveDivider = async function(tripId, categoryKey, value) {
                 // Troca as telas imediatamente
                 document.getElementById('trips-view').classList.add('hidden');
                 document.getElementById('details-view').classList.remove('hidden');
-                
+
                 // 🚀 Chama a função de renderizar
                 if (typeof showTripDetails === 'function') {
                     showTripDetails(tripId);
@@ -18711,50 +18790,47 @@ window.saveDivider = async function(tripId, categoryKey, value) {
                     window.showTripDetails(tripId);
                 }
 
-                // Aplica o "ReadOnly" 
+                // Aplica o "ReadOnly"
                 document.body.classList.add('offline-read-only');
-                
+
                 // Configuração do Cabeçalho e Botão Sair
                 const header = document.getElementById('details-header');
                 if (header) {
-                    // 🛡️ MÁGICA ATUALIZADA: Seleciona 'button' E também 'a' (links personalizados)
                     header.querySelectorAll('button, a').forEach(el => {
                         const onClickAction = el.getAttribute('onclick') || '';
                         const is3DButton = onClickAction.includes('openTrip3DPanorama');
-                        
-                        // Se NÃO for o botão de voltar, e NÃO for o 3D, esconde!
+
                         if (el.id !== 'public-back-btn' && !is3DButton) {
                             el.classList.add('hidden');
                         }
                     });
-                    
+
                     if (!document.getElementById('public-back-btn')) {
                         const backBtn = document.createElement('button');
                         backBtn.id = 'public-back-btn';
                         backBtn.className = 'flex items-center gap-2 text-slate-200 hover:text-white font-medium transition-colors mb-4 pointer-events-auto';
                         backBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg> Sair da Visualização`;
-                        // Botão "Sair" agora direciona para o index
                         backBtn.onclick = () => {
                             sessionStorage.removeItem('viewingPublicTrip');
-                            window.location.href = 'index.html'; 
+                            sessionStorage.removeItem('viewingPublicToken');
+                            window.location.href = 'index.html';
                         };
                         header.insertBefore(backBtn, header.firstChild);
                     }
                 }
-                
-                const cloneBtn = document.getElementById('floating-clone-btn-container');
-                if(cloneBtn) cloneBtn.classList.remove('hidden');
 
-                // 🎯 INTERCEPTA A LOGOMARCA E BOTÕES DE VOLTAR PADRÕES DO APP:
-                // Sempre que uma função do sistema tentar chamar 'showTripsView()', nós forçaremos a ida pro Index.html
+                const cloneBtn = document.getElementById('floating-clone-btn-container');
+                if (cloneBtn) cloneBtn.classList.remove('hidden');
+
+                // 🎯 INTERCEPTA A LOGOMARCA E BOTÕES DE VOLTAR PADRÕES DO APP
                 if (!window.originalShowTripsView && typeof window.showTripsView === 'function') {
                     window.originalShowTripsView = window.showTripsView;
                     window.showTripsView = function() {
                         if (window.isViewingPublicTrip) {
-                            // Direciona para o index ao invés do painel
                             sessionStorage.removeItem('viewingPublicTrip');
+                            sessionStorage.removeItem('viewingPublicToken');
                             window.location.href = 'index.html';
-                            return; 
+                            return;
                         }
                         if (window.originalShowTripsView) window.originalShowTripsView();
                     };
@@ -18775,7 +18851,7 @@ window.saveDivider = async function(tripId, categoryKey, value) {
 
             } catch (error) {
                 console.error("ERRO CRÍTICO NA RENDERIZAÇÃO DA TELA PÚBLICA:", error);
-            } 
+            }
 
             // Oculta a tela de carregamento público após renderizar
             const publicLoader = document.getElementById('public-loading-screen');
