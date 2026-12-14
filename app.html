@@ -1254,7 +1254,7 @@
                         </div>
                 </div>
                 
-                <p class="text-center text-sm text-slate-500 mt-8">v3.1.29 | 14/12/2026, 08:29</p> <!-- (G) -->
+                <p class="text-center text-sm text-slate-500 mt-8">v3.1.30 | 14/12/2026, 08:29</p> <!-- (G) -->
             </main>
         </div>
 
@@ -18711,155 +18711,7 @@ window.saveDivider = async function(tripId, categoryKey, value) {
                 console.error('Erro ao copiar:', err);
                 alert('Erro ao copiar o link. Tente copiar manualmente.');
             }
-        };
-
-        // Fluxo quando alguém acessa o link público (Renderização Dinâmica Blindada)
-        window.initPublicTripView = async (tripId) => {
-            try {
-                const tripSnap = await get(ref(db, `publicTrips/${tripId}`));
-
-                if (!tripSnap.exists()) {
-                    alert("Roteiro não encontrado ou o link de compartilhamento foi desativado.");
-                    sessionStorage.removeItem('viewingPublicTrip');
-                    sessionStorage.removeItem('viewingPublicToken');
-                    window.location.href = 'index.html';
-                    return;
-                }
-
-                const trip = tripSnap.val();
-                trip.id = tripId;
-
-                // 🔐 VALIDAÇÃO DO TOKEN DA URL (invalida links antigos após clique em "Nova URL")
-                const expectedToken = trip.publicConfig?.shareToken;
-                if (expectedToken) {
-                    const providedToken = sessionStorage.getItem('viewingPublicToken');
-                    if (providedToken !== expectedToken) {
-                        alert("Este link de visualização expirou ou foi substituído por uma nova URL. Peça o link atualizado ao organizador da viagem.");
-                        sessionStorage.removeItem('viewingPublicTrip');
-                        sessionStorage.removeItem('viewingPublicToken');
-                        window.location.href = 'index.html';
-                        return;
-                    }
-                }
-
-                // 🛡️ PROTEÇÃO CONTRA CRASH: Arrays vazios caso o Firebase tenha limpado as propriedades sem itens
-                trip.travelers = trip.travelers || [];
-                trip.members = trip.members || {};
-                trip.flights = trip.flights || [];
-                trip.transports = trip.transports || [];
-                trip.lodgings = trip.lodgings || [];
-                trip.documents = trip.documents || [];
-                trip.sharedExpenses = trip.sharedExpenses || [];
-                trip.notes = trip.notes || [];
-                trip.pendencias = trip.pendencias || [];
-                trip.variations = trip.variations || {};
-                trip.activities = trip.activities || {};
-
-                if (trip.publicConfig && trip.publicConfig.password) {
-                    const pwd = prompt("Este roteiro é protegido. Digite a senha de acesso:");
-                    if (pwd !== trip.publicConfig.password) {
-                        alert("Senha incorreta.");
-                        sessionStorage.removeItem('viewingPublicTrip');
-                        sessionStorage.removeItem('viewingPublicToken');
-                        window.location.href = 'index.html';
-                        return;
-                    }
-                }
-
-                // Configura o ambiente
-                window.isViewingPublicTrip = true;
-                currentTripId = tripId;
-                window.publicTripDataBackup = trip;
-
-                // Empurra a viagem temporária para o array local
-                const existingIndex = tripsData.findIndex(t => t.id === tripId);
-                if (existingIndex > -1) {
-                    tripsData[existingIndex] = trip;
-                } else {
-                    tripsData.push(trip);
-                }
-
-                // Troca as telas imediatamente
-                document.getElementById('trips-view').classList.add('hidden');
-                document.getElementById('details-view').classList.remove('hidden');
-
-                // 🚀 Chama a função de renderizar
-                if (typeof showTripDetails === 'function') {
-                    showTripDetails(tripId);
-                } else if (typeof window.showTripDetails === 'function') {
-                    window.showTripDetails(tripId);
-                }
-
-                // Aplica o "ReadOnly"
-                document.body.classList.add('offline-read-only');
-
-                // Configuração do Cabeçalho e Botão Sair
-                const header = document.getElementById('details-header');
-                if (header) {
-                    header.querySelectorAll('button, a').forEach(el => {
-                        const onClickAction = el.getAttribute('onclick') || '';
-                        const is3DButton = onClickAction.includes('openTrip3DPanorama');
-
-                        if (el.id !== 'public-back-btn' && !is3DButton) {
-                            el.classList.add('hidden');
-                        }
-                    });
-
-                    if (!document.getElementById('public-back-btn')) {
-                        const backBtn = document.createElement('button');
-                        backBtn.id = 'public-back-btn';
-                        backBtn.className = 'flex items-center gap-2 text-slate-200 hover:text-white font-medium transition-colors mb-4 pointer-events-auto';
-                        backBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg> Sair da Visualização`;
-                        backBtn.onclick = () => {
-                            sessionStorage.removeItem('viewingPublicTrip');
-                            sessionStorage.removeItem('viewingPublicToken');
-                            window.location.href = 'index.html';
-                        };
-                        header.insertBefore(backBtn, header.firstChild);
-                    }
-                }
-
-                const cloneBtn = document.getElementById('floating-clone-btn-container');
-                if (cloneBtn) cloneBtn.classList.remove('hidden');
-
-                // 🎯 INTERCEPTA A LOGOMARCA E BOTÕES DE VOLTAR PADRÕES DO APP
-                if (!window.originalShowTripsView && typeof window.showTripsView === 'function') {
-                    window.originalShowTripsView = window.showTripsView;
-                    window.showTripsView = function() {
-                        if (window.isViewingPublicTrip) {
-                            sessionStorage.removeItem('viewingPublicTrip');
-                            sessionStorage.removeItem('viewingPublicToken');
-                            window.location.href = 'index.html';
-                            return;
-                        }
-                        if (window.originalShowTripsView) window.originalShowTripsView();
-                    };
-                }
-
-                // Garante que o Firebase não sobreponha a tela caso o visitante faça login no meio do caminho
-                if (!window.originalRenderCurrentView && typeof window.renderCurrentView === 'function') {
-                    window.originalRenderCurrentView = window.renderCurrentView;
-                    window.renderCurrentView = function() {
-                        if (window.isViewingPublicTrip && window.publicTripDataBackup) {
-                            if (!tripsData.some(t => t.id === window.publicTripDataBackup.id)) {
-                                tripsData.push(window.publicTripDataBackup);
-                            }
-                        }
-                        if (window.originalRenderCurrentView) window.originalRenderCurrentView();
-                    };
-                }
-
-            } catch (error) {
-                console.error("ERRO CRÍTICO NA RENDERIZAÇÃO DA TELA PÚBLICA:", error);
-            }
-
-            // Oculta a tela de carregamento público após renderizar
-            const publicLoader = document.getElementById('public-loading-screen');
-            if (publicLoader) {
-                publicLoader.classList.add('hidden');
-                publicLoader.classList.remove('flex');
-            }
-        };
+        };        
 
         window.openCloneModal = () => {
             if (!currentUserId) {
@@ -19154,12 +19006,26 @@ window.saveDivider = async function(tripId, categoryKey, value) {
                 if (!tripSnap.exists()) {
                     alert("Roteiro não encontrado ou o link de compartilhamento foi desativado.");
                     sessionStorage.removeItem('viewingPublicTrip');
+                    sessionStorage.removeItem('viewingPublicToken');
                     window.location.href = 'index.html';
                     return;
                 }
 
                 const trip = tripSnap.val();
                 trip.id = tripId;
+
+                // 🔐 VALIDAÇÃO DO TOKEN DA URL (invalida links antigos antes mesmo de pedir senha)
+                const expectedToken = trip.publicConfig?.shareToken;
+                if (expectedToken) {
+                    const providedToken = sessionStorage.getItem('viewingPublicToken');
+                    if (providedToken !== expectedToken) {
+                        alert("Este link de visualização expirou ou foi substituído por uma nova URL. Peça o link atualizado ao organizador da viagem.");
+                        sessionStorage.removeItem('viewingPublicTrip');
+                        sessionStorage.removeItem('viewingPublicToken');
+                        window.location.href = 'index.html';
+                        return;
+                    }
+                }
 
                 // 🛡️ Inicializa arrays vazios
                 trip.travelers = trip.travelers || [];
@@ -19183,6 +19049,7 @@ window.saveDivider = async function(tripId, categoryKey, value) {
                     if (!validPasswords.includes(pwdInput)) {
                         alert("Senha incorreta ou acesso revogado.");
                         sessionStorage.removeItem('viewingPublicTrip');
+                        sessionStorage.removeItem('viewingPublicToken');
                         window.location.href = 'index.html';
                         return;
                     }
@@ -19201,9 +19068,8 @@ window.saveDivider = async function(tripId, categoryKey, value) {
                 document.getElementById('details-view').classList.remove('hidden');
 
                 // Garante que a tela de login seja nocauteada caso o Firebase Auth tente mostrá-la
-                const viewLogin = document.getElementById('login-view'); // use o ID real da sua tela de login
+                const viewLogin = document.getElementById('login-view');
                 if (viewLogin) viewLogin.classList.add('hidden');
-                // --------------------------------------
                 
                 if (typeof showTripDetails === 'function') {
                     showTripDetails(tripId);
@@ -19225,12 +19091,11 @@ window.saveDivider = async function(tripId, categoryKey, value) {
                         .offline-read-only #pendencias-panel,
                         .offline-read-only #documents-panel,
                         .offline-read-only #shared-expenses-panel,
-                        .offline-read-only #header-custom-buttons-container { /* <-- ADICIONADO AQUI */
+                        .offline-read-only #header-custom-buttons-container {
                             display: none !important;
                         } 
                         
                         /* 2. Esconde setas de reordenar nos cards (Voos, Transportes, Hospedagens) */
-                        /* Usa seletores avançados para pegar qualquer botão que chame funções de mover dentro das listas */
                         .offline-read-only div[id$="-list"] button[onclick*="move"],
                         .offline-read-only div[id$="-list"] button[onclick*="Up"],
                         .offline-read-only div[id$="-list"] button[onclick*="Down"],
@@ -19239,7 +19104,6 @@ window.saveDivider = async function(tripId, categoryKey, value) {
                         }
 
                         /* 3. Esconde o botão de Variações/Opções do Roteiro */
-                        /* Se a função do onclick no seu código for diferente, basta ajustar o texto entre aspas abaixo */
                         .offline-read-only button[onclick*="Variation"],
                         .offline-read-only button[onclick*="variation"],
                         .offline-read-only button[onclick*="DayOptions"] {
@@ -19252,16 +19116,13 @@ window.saveDivider = async function(tripId, categoryKey, value) {
                 
                 const header = document.getElementById('details-header');
                 if (header) {
-                    // 🛡️ A MÁGICA AQUI: Oculta todos os botões do cabeçalho, 
-                    // MAS preserva o botão de voltar e o botão 3D lendo dinamicamente o onclick!
-                    header.querySelectorAll('button').forEach(b => {
-                        // Lê o texto do onclick para ver se é o botão do panorama
-                        const onClickAction = b.getAttribute('onclick') || '';
+                    // Oculta botões e links personalizados, preservando apenas Voltar e 3D
+                    header.querySelectorAll('button, a').forEach(el => {
+                        const onClickAction = el.getAttribute('onclick') || '';
                         const is3DButton = onClickAction.includes('openTrip3DPanorama');
                         
-                        // Se NÃO for o botão de voltar, e NÃO for o botão 3D, então esconde!
-                        if (b.id !== 'public-back-btn' && !is3DButton) {
-                            b.classList.add('hidden');
+                        if (el.id !== 'public-back-btn' && !is3DButton) {
+                            el.classList.add('hidden');
                         }
                     });
                     
@@ -19272,6 +19133,7 @@ window.saveDivider = async function(tripId, categoryKey, value) {
                         backBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg> Sair da Visualização`;
                         backBtn.onclick = () => {
                             sessionStorage.removeItem('viewingPublicTrip');
+                            sessionStorage.removeItem('viewingPublicToken');
                             window.location.href = 'index.html';
                         };
                         header.insertBefore(backBtn, header.firstChild);
@@ -19279,13 +19141,14 @@ window.saveDivider = async function(tripId, categoryKey, value) {
                 }
                 
                 const cloneBtn = document.getElementById('floating-clone-btn-container');
-                if(cloneBtn) cloneBtn.classList.remove('hidden');
+                if (cloneBtn) cloneBtn.classList.remove('hidden');
 
                 if (!window.originalShowTripsView && typeof window.showTripsView === 'function') {
                     window.originalShowTripsView = window.showTripsView;
                     window.showTripsView = function() {
                         if (window.isViewingPublicTrip) {
                             sessionStorage.removeItem('viewingPublicTrip');
+                            sessionStorage.removeItem('viewingPublicToken');
                             window.location.href = 'index.html';
                             return; 
                         }
@@ -19307,6 +19170,13 @@ window.saveDivider = async function(tripId, categoryKey, value) {
 
             } catch (error) {
                 console.error("ERRO CRÍTICO NA RENDERIZAÇÃO DA TELA PÚBLICA:", error);
+            }
+
+            // Oculta a tela de carregamento público após renderizar
+            const publicLoader = document.getElementById('public-loading-screen');
+            if (publicLoader) {
+                publicLoader.classList.add('hidden');
+                publicLoader.classList.remove('flex');
             }
         };
 
