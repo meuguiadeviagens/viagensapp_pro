@@ -1319,7 +1319,7 @@
                         </div>
                 </div>
                 
-                <p class="text-center text-sm text-slate-500 mt-8">v3.1.31 | 18/12/2026, 08:29</p> <!-- (G) -->
+                <p class="text-center text-sm text-slate-500 mt-8">v3.1.32 | 18/12/2026, 08:29</p> <!-- (G) -->
             </main>
         </div>
 
@@ -8052,7 +8052,7 @@ window.addEventListener('popstate', (event) => {
                         // 2. Caso: Atividade Comum
                         const hasActivityImage = imageUrl && imageUrl.trim() !== '';
                         const iconOrThumbHtml = hasActivityImage
-                            ? `<img src="${imageUrl.replace(/"/g, '&quot;')}" alt="" loading="lazy" class="w-7 h-7 sm:w-14 sm:h-10 md:w-20 md:h-14 rounded-md object-cover shadow-sm border border-black/10 bg-white" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';"><span class="activity-icon-wrap" style="display:none;">${event.icon || ''}</span>`
+                            ? `<img src="${imageUrl.replace(/"/g, '&quot;')}" alt="" loading="lazy" class="w-7 h-12 sm:w-14 sm:h-10 md:w-20 md:h-14 rounded-md object-cover shadow-sm border border-black/10 bg-white" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';"><span class="activity-icon-wrap" style="display:none;">${event.icon || ''}</span>`
                             : `<span class="activity-icon-wrap">${event.icon || ''}</span>`;
 
                         eventsHtml += `
